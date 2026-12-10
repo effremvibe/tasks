@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=10";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=11";
 
 const ST = ["Не начато", "Запрошено", "В работе", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
@@ -56,7 +56,8 @@ sb.auth.onAuthStateChange((_ev, session) => { setTimeout(() => (session ? start(
 
 /* ---------- данные ---------- */
 async function load() {
-  const [p, t] = await Promise.all([sb.from("projects").select("*").order("created_at"), sb.from("tasks").select("*").order("created_at")]);
+  const [p, t, dz] = await Promise.all([sb.from("projects").select("*").order("created_at"), sb.from("tasks").select("*").order("created_at"), sb.from("dismissed").select("key,until")]);
+  if (!dz.error) dismissed = dz.data;
   if (p.error || t.error) { $("#sync").className = "sync err"; toast("Нет связи с базой: " + (p.error || t.error).message); return; }
   projects = p.data; tasks = t.data; $("#sync").className = "sync ok"; render(); if (!curP && location.hash.startsWith("#p-")) route();
 }
@@ -66,7 +67,7 @@ async function start() {
   $("#auth").hidden = true; $("#app").hidden = false; setToday();
   await load();
   channel = sb.channel("pult").on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, sched)
-    .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, sched).subscribe();
+    .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, sched).on("postgres_changes", { event: "*", schema: "public", table: "dismissed" }, sched).subscribe();
 }
 function stop() { started = false; if (channel) sb.removeChannel(channel); channel = null; tasks = []; projects = []; showAuth(); }
 let rt; function sched() { clearTimeout(rt); rt = setTimeout(load, 300); }
@@ -90,21 +91,25 @@ async function del(table, id) {
 /* ---------- радар ---------- */
 function signals() {
   const out = [];
-  tasks.filter(open).forEach((t) => { const d = days(t.due); if (d === null) return;
-    if (d < 0) out.push([3, d, "Просрочено на " + dn(-d) + ": " + t.title, (PN(t.project_id) || {}).name || ""]);
-    else if (d <= 1) out.push([3, d, (d === 0 ? "Сегодня" : "Завтра") + " дедлайн: " + t.title, (PN(t.project_id) || {}).name || ""]);
-    else if (d <= 2) out.push([2, d, "Послезавтра дедлайн: " + t.title, (PN(t.project_id) || {}).name || ""]); });
+  tasks.filter(open).forEach((t) => { const d = days(t.due); if (d === null) return; const k = "due:" + t.id + ":" + t.due, pn = (PN(t.project_id) || {}).name || "";
+    if (d < 0) out.push([3, d, "Просрочено на " + dn(-d) + ": " + t.title, pn, k]);
+    else if (d <= 1) out.push([3, d, (d === 0 ? "Сегодня" : "Завтра") + " дедлайн: " + t.title, pn, k]);
+    else if (d <= 2) out.push([2, d, "Послезавтра дедлайн: " + t.title, pn, k]); });
   const byDate = {};
   projects.filter(live).forEach((p) => { const d = days(p.date);
-    if (d === null) { out.push([1, 999, p.name + ": нет даты", p.next || "Без даты радар не видит, когда дедлайн"]); return; }
+    if (d === null) { out.push([1, 999, p.name + ": нет даты", p.next || "Без даты радар не видит, когда дедлайн", "nodate:" + p.id]); return; }
     if (d < 0) return; (byDate[p.date] = byDate[p.date] || []).push(p);
     const ot = tasks.filter((t) => open(t) && t.project_id === p.id), ns = ot.filter((t) => t.status === "Не начато").length;
-    if (d <= 30 && !tasks.some((t) => t.project_id === p.id)) out.push([d <= 7 ? 3 : 2, d, p.name + ": до события " + dn(d) + ", а задач нет", "Либо проект ведётся в голове, либо он брошен"]);
-    else if (d <= 7 && ot.length && (ns >= 3 || d <= 3)) out.push([3, d, p.name + ": " + dn(d) + ", открыто " + ot.length + ", не начато " + ns, ""]);
-    else if (d <= 14 && ot.length) out.push([2, d, p.name + ": " + dn(d) + ", открыто " + ot.length, ns ? "Не начато: " + ns : ""]); });
-  Object.values(byDate).filter((a) => a.length > 1).forEach((a) => out.push([3, days(a[0].date), "Два события в один день, " + fmt(a[0].date) + ": " + a.map((p) => p.name).join(" и "), "Нужен второй ответственный на площадку"]));
+    if (d <= 30 && !tasks.some((t) => t.project_id === p.id)) out.push([d <= 7 ? 3 : 2, d, p.name + ": до события " + dn(d) + ", а задач нет", "Либо проект ведётся в голове, либо он брошен", "empty:" + p.id + ":" + p.date]);
+    else if (d <= 7 && ot.length && (ns >= 3 || d <= 3)) out.push([3, d, p.name + ": " + dn(d) + ", открыто " + ot.length + ", не начато " + ns, "", "proj:" + p.id + ":" + p.date + ":3"]);
+    else if (d <= 14 && ot.length) out.push([2, d, p.name + ": " + dn(d) + ", открыто " + ot.length, ns ? "Не начато: " + ns : "", "proj:" + p.id + ":" + p.date + ":2"]); });
+  Object.values(byDate).filter((a) => a.length > 1).forEach((a) => out.push([3, days(a[0].date), "Два события в один день, " + fmt(a[0].date) + ": " + a.map((p) => p.name).join(" и "), "Нужен второй ответственный на площадку", "clash:" + a[0].date]));
   return out.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
 }
+/* скрытые оповещения */
+let dismissed = [], showHidden = false;
+const isHidden = (k) => dismissed.some((x) => x.key === k && (!x.until || x.until >= iso(T0)));
+const visibleSignals = () => signals().filter((x) => !isHidden(x[4]));
 
 /* ---------- отрисовка ---------- */
 function header() {
@@ -120,11 +125,35 @@ function header() {
     h += '<div class="day' + (d.getDay() % 6 === 0 ? " we" : "") + (i === 0 ? " now" : "") + '"><div class="dn"><span>' + WD[d.getDay()] + "</span><b>" + d.getDate() + "</b></div>" + ev.map((p) => '<div class="ev' + (ev.length > 1 ? " clash" : "") + '" data-open="' + esc(p.id) + '" style="background:' + tcol(p) + '">' + esc(p.name) + "</div>").join("") + (due ? '<div class="td">' + due + " " + plural(due, "дедлайн", "дедлайна", "дедлайнов") + "</div>" : "") + "</div>"; }
   $("#strip").innerHTML = h;
 }
-function radar() { const s = signals(); const lim = document.body.classList.contains("mini") ? 6 : 99;
-  $("#radar").innerHTML = s.length ? s.slice(0, lim).map((x) => '<div class="sig s' + x[0] + '"><i></i><div><b>' + esc(x[2]) + "</b>" + (x[3] ? "<span>" + esc(x[3]) + "</span>" : "") + "</div></div>").join("") : '<div class="muted">Ничего не горит. Проверь, что у задач стоят дедлайны — без них радар слепой.</div>';
+function radar() {
+  const all = signals(), s = all.filter((x) => !isHidden(x[4])), hid = all.filter((x) => isHidden(x[4]));
+  const lim = document.body.classList.contains("mini") ? 6 : 99, mini = document.body.classList.contains("mini");
+  const item = (x, h) => '<div class="sig s' + x[0] + (h ? " hid" : "") + '" data-k="' + esc(x[4]) + '"><i></i><div><b>' + esc(x[2]) + "</b>" + (x[3] ? "<span>" + esc(x[3]) + "</span>" : "") + '</div>' +
+    (mini ? "" : h ? '<button class="sx back" data-un="' + esc(x[4]) + '">Вернуть</button>' : '<button class="sx" data-dis="' + esc(x[4]) + '" aria-label="Скрыть">×</button>') + "</div>";
+  $("#radar").innerHTML = (s.length ? s.slice(0, lim).map((x) => item(x, false)).join("") : '<div class="muted">Ничего не горит' + (hid.length ? "." : ". Проверь, что у задач стоят дедлайны — без них радар слепой.") + "</div>") +
+    (hid.length && !mini ? '<button class="hidtoggle" id="hidT">' + (showHidden ? "Свернуть скрытые" : "Скрыто: " + hid.length + " · показать") + "</button>" + (showHidden ? hid.map((x) => item(x, true)).join("") : "") : "");
   const red = s.filter((x) => x[0] === 3).length;
   try { navigator.setAppBadge && (red ? navigator.setAppBadge(red) : navigator.clearAppBadge()); } catch (e) {}
-  if (window.pultNative) { const n = $("#ccap").firstChild; window.pultNative.setStatus({ red, items: s.map((x) => ({ s: x[0], t: x[2] + (x[3] ? " — " + x[3] : "") })), next: $("#cnum").textContent + " " + (n ? n.textContent : "") }); } }
+  if (window.pultNative) { const n = $("#ccap").firstChild; window.pultNative.setStatus({ red, items: s.map((x) => ({ s: x[0], t: x[2] + (x[3] ? " — " + x[3] : "") })), next: $("#cnum").textContent + " " + (n ? n.textContent : "") }); }
+}
+// меню «скрыть»
+let disMenu = null;
+function closeDis() { if (disMenu) { disMenu.remove(); disMenu = null; } }
+$("#radar").addEventListener("click", async (e) => {
+  if (e.target.id === "hidT") { showHidden = !showHidden; radar(); return; }
+  const un = e.target.closest("[data-un]"); if (un) { const k = un.dataset.un; dismissed = dismissed.filter((x) => x.key !== k); radar(); const { error } = await sb.from("dismissed").delete().eq("key", k); if (error) toast("Не сохранилось: " + error.message); return; }
+  const b = e.target.closest("[data-dis]"); if (!b) return; closeDis();
+  const k = b.dataset.dis; const m = document.createElement("div"); m.className = "dismenu";
+  m.innerHTML = '<button data-u="day">Скрыть на сегодня</button><button data-u="week">Скрыть на неделю</button><button data-u="ever">Больше не показывать</button>';
+  b.closest(".sig").appendChild(m); disMenu = m;
+  m.addEventListener("click", async (ev) => { const u = ev.target.dataset.u; if (!u) return; ev.stopPropagation(); closeDis();
+    let until = null; if (u === "day") until = iso(T0); if (u === "week") { const d = new Date(T0); d.setDate(d.getDate() + 6); until = iso(d); }
+    dismissed = dismissed.filter((x) => x.key !== k).concat([{ key: k, until }]); radar();
+    const { error } = await sb.from("dismissed").upsert({ key: k, until }, { onConflict: "user_id,key" }); if (error) { toast("Не сохранилось: " + error.message); load(); }
+    else toast(u === "ever" ? "Скрыто насовсем — вернуть можно в «Скрыто»" : "Скрыто " + (u === "day" ? "до завтра" : "на неделю")); });
+});
+document.addEventListener("click", (e) => { if (disMenu && !e.target.closest(".dismenu") && !e.target.closest("[data-dis]")) closeDis(); });
+
 const opts = (arr, sel) => arr.map((o) => "<option" + (o === sel ? " selected" : "") + ">" + esc(o) + "</option>").join("");
 function rowHtml(t, withProj) {
   const e = effDue(t), d = days(e), cls = d === null || !open(t) ? "" : d <= 1 ? "r" : d <= 3 ? "a" : "", P = PN(t.project_id);
