@@ -28,6 +28,8 @@ create table if not exists public.tasks (
 create index if not exists tasks_user_idx on public.tasks(user_id);
 create index if not exists projects_user_idx on public.projects(user_id);
 
+grant select, insert, update, delete on public.projects, public.tasks to authenticated;
+
 alter table public.projects enable row level security;
 alter table public.tasks enable row level security;
 
@@ -39,7 +41,7 @@ drop policy if exists "own tasks" on public.tasks;
 create policy "own tasks" on public.tasks
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
-create or replace function public.touch_updated_at() returns trigger language plpgsql as $$
+create or replace function public.touch_updated_at() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at = now(); return new; end $$;
 
 drop trigger if exists projects_touch on public.projects;
