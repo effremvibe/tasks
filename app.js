@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=13";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=14";
 
 const ST = ["Не начато", "Запрошено", "В работе", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
@@ -345,8 +345,8 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); defe
 $("#installBtn").addEventListener("click", async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("#installBtn").hidden = true; });
 
 setToday();
-const { data: { session } } = await sb.auth.getSession();
-session ? start() : showAuth();
+// без top-level await: если getSession задержится, остальной код всё равно должен работать
+sb.auth.getSession().then(({ data: { session } }) => (session ? start() : showAuth())).catch(() => showAuth());
 setInterval(() => { if (started) { const d = T0.getDate(); setToday(); if (T0.getDate() !== d) render(); } }, 60000);
 
 /* быстрый выбор дедлайна: Сегодня / Завтра / дата */
@@ -357,4 +357,4 @@ document.addEventListener("click", (e) => { const b = e.target.closest(".qd [dat
   if (b.dataset.d === "x") inp.value = ""; else { const d = new Date(T0); d.setDate(d.getDate() + Number(b.dataset.d)); inp.value = iso(d); }
   syncQd(box); });
 document.addEventListener("input", (e) => { const box = e.target.closest(".qd"); if (box) syncQd(box); });
-const syncAllQd = () => document.querySelectorAll(".qd").forEach(syncQd);
+function syncAllQd() { document.querySelectorAll(".qd").forEach(syncQd); }

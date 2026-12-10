@@ -1,6 +1,6 @@
 // Кэш оболочки приложения. Номер версии меняется при каждом обновлении,
 // чтобы телефон и компьютер подхватили новый код.
-const VERSION = "pult-v13";
+const VERSION = "pult-v14";
 const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
