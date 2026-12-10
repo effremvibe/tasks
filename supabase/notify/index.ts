@@ -32,17 +32,17 @@ function analyse(projects: P[], tasks: Tk[]) {
   const live = (p: P) => { const e = days(p.end_date || p.date); return e === null || e >= 0; };
   const sig: { s: number; d: number; key: string; text: string }[] = [];
   tasks.filter(open).forEach((t) => { const d = days(t.due); if (d === null) return; const pn = PN(t.project_id)?.name;
-    const tail = pn ? ` <i>(${esc(pn)})</i>` : "";
-    if (d < 0) sig.push({ s: 3, d, key: `over:${t.id}`, text: `Просрочено на ${dn(-d)}: ${esc(t.title)}${tail}` });
-    else if (d === 0) sig.push({ s: 3, d, key: `today:${t.id}`, text: `Сегодня дедлайн: ${esc(t.title)}${tail}` });
-    else if (d === 1) sig.push({ s: 3, d, key: `tmrw:${t.id}`, text: `Завтра дедлайн: ${esc(t.title)}${tail}` });
-    else if (d === 2) sig.push({ s: 2, d, key: `d2:${t.id}`, text: `Послезавтра дедлайн: ${esc(t.title)}${tail}` }); });
+    const tail = pn ? ` <i>(${esc(pn)})</i>` : ""; const k = `due:${t.id}:${t.due}`;
+    if (d < 0) sig.push({ s: 3, d, key: k, text: `Просрочено на ${dn(-d)}: ${esc(t.title)}${tail}` });
+    else if (d === 0) sig.push({ s: 3, d, key: k, text: `Сегодня дедлайн: ${esc(t.title)}${tail}` });
+    else if (d === 1) sig.push({ s: 3, d, key: k, text: `Завтра дедлайн: ${esc(t.title)}${tail}` });
+    else if (d === 2) sig.push({ s: 2, d, key: k, text: `Послезавтра дедлайн: ${esc(t.title)}${tail}` }); });
   const byDate: Record<string, P[]> = {};
   projects.filter(live).forEach((p) => { const d = days(p.date); if (d === null || d < 0) return; (byDate[p.date!] ||= []).push(p);
     const ot = tasks.filter((t) => open(t) && t.project_id === p.id), ns = ot.filter((t) => t.status === "Не начато").length;
-    if (d <= 30 && !tasks.some((t) => t.project_id === p.id)) sig.push({ s: d <= 7 ? 3 : 2, d, key: `empty:${p.id}`, text: `${esc(p.name)}: до события ${dn(d)}, а задач нет` });
-    else if (d <= 7 && ot.length && (ns >= 3 || d <= 3)) sig.push({ s: 3, d, key: `proj:${p.id}`, text: `${esc(p.name)}: ${dn(d)}, открыто ${ot.length}, не начато ${ns}` });
-    else if (d <= 14 && ot.length) sig.push({ s: 2, d, key: `proj2:${p.id}`, text: `${esc(p.name)}: ${dn(d)}, открыто ${ot.length}` }); });
+    if (d <= 30 && !tasks.some((t) => t.project_id === p.id)) sig.push({ s: d <= 7 ? 3 : 2, d, key: `empty:${p.id}:${p.date}`, text: `${esc(p.name)}: до события ${dn(d)}, а задач нет` });
+    else if (d <= 7 && ot.length && (ns >= 3 || d <= 3)) sig.push({ s: 3, d, key: `proj:${p.id}:${p.date}:3`, text: `${esc(p.name)}: ${dn(d)}, открыто ${ot.length}, не начато ${ns}` });
+    else if (d <= 14 && ot.length) sig.push({ s: 2, d, key: `proj:${p.id}:${p.date}:2`, text: `${esc(p.name)}: ${dn(d)}, открыто ${ot.length}` }); });
   Object.values(byDate).filter((a) => a.length > 1).forEach((a) => sig.push({ s: 3, d: days(a[0].date)!, key: `clash:${a[0].date}`, text: `Два события в один день, ${fmt(a[0].date!)}: ${a.map((p) => esc(p.name)).join(" и ")}` }));
   sig.sort((a, b) => b.s - a.s || a.d - b.d);
   const up = projects.filter((p) => live(p) && days(p.date) !== null && days(p.date)! >= 0).sort((a, b) => days(a.date)! - days(b.date)!);
@@ -67,9 +67,12 @@ Deno.serve(async (req) => {
   }
   if (!cfg.chat_id) return Response.json({ ok: false, error: "чат не подключён" });
 
-  const [{ data: projects }, { data: tasks }] = await Promise.all([sb.from("projects").select("id,name,date,end_date,type"), sb.from("tasks").select("id,title,project_id,status,priority,due")]);
+  const [{ data: projects }, { data: tasks }, { data: dz }] = await Promise.all([sb.from("projects").select("id,name,date,end_date,type"), sb.from("tasks").select("id,title,project_id,status,priority,due"), sb.from("dismissed").select("key,until")]);
   const a = analyse((projects || []) as P[], (tasks || []) as Tk[]);
   const today = todayAlmaty();
+  // то, что скрыто в радаре приложения, бот тоже не присылает
+  const hidden = new Set((dz || []).filter((x: any) => !x.until || x.until >= today).map((x: any) => x.key));
+  a.sig = a.sig.filter((x) => !hidden.has(x.key));
 
   if (mode === "digest") {
     const wd = WD[new Date(T()).getUTCDay()];
