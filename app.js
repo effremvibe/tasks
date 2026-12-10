@@ -58,7 +58,7 @@ sb.auth.onAuthStateChange((_ev, session) => { setTimeout(() => (session ? start(
 async function load() {
   const [p, t] = await Promise.all([sb.from("projects").select("*").order("created_at"), sb.from("tasks").select("*").order("created_at")]);
   if (p.error || t.error) { $("#sync").className = "sync err"; toast("Нет связи с базой: " + (p.error || t.error).message); return; }
-  projects = p.data; tasks = t.data; $("#sync").className = "sync ok"; render();
+  projects = p.data; tasks = t.data; $("#sync").className = "sync ok"; render(); if (!curP && location.hash.startsWith("#p-")) route();
 }
 let started = false;
 async function start() {
@@ -80,7 +80,7 @@ async function upd(table, id, fields) {
 async function ins(table, row) {
   const { data, error } = await sb.from(table).insert(row).select().single();
   if (error) { toast("Не сохранилось: " + error.message); return; }
-  (table === "tasks" ? tasks : projects).push(data); render();
+  (table === "tasks" ? tasks : projects).push(data); render(); return data;
 }
 async function del(table, id) {
   if (table === "tasks") tasks = tasks.filter((x) => x.id !== id); else projects = projects.filter((x) => x.id !== id);
@@ -117,7 +117,7 @@ function header() {
   let h = ""; for (let i = 0; i < 14; i++) { const d = new Date(T0); d.setDate(d.getDate() + i); const s = iso(d);
     const ev = projects.filter((p) => live(p) && (p.date === s || (p.date && p.end_date && p.date < s && p.end_date >= s)));
     const due = tasks.filter((t) => open(t) && t.due === s).length;
-    h += '<div class="day' + (d.getDay() % 6 === 0 ? " we" : "") + (i === 0 ? " now" : "") + '"><div class="dn"><span>' + WD[d.getDay()] + "</span><b>" + d.getDate() + "</b></div>" + ev.map((p) => '<div class="ev' + (ev.length > 1 ? " clash" : "") + '" style="background:' + tcol(p) + '">' + esc(p.name) + "</div>").join("") + (due ? '<div class="td">' + due + " " + plural(due, "дедлайн", "дедлайна", "дедлайнов") + "</div>" : "") + "</div>"; }
+    h += '<div class="day' + (d.getDay() % 6 === 0 ? " we" : "") + (i === 0 ? " now" : "") + '"><div class="dn"><span>' + WD[d.getDay()] + "</span><b>" + d.getDate() + "</b></div>" + ev.map((p) => '<div class="ev' + (ev.length > 1 ? " clash" : "") + '" data-open="' + esc(p.id) + '" style="background:' + tcol(p) + '">' + esc(p.name) + "</div>").join("") + (due ? '<div class="td">' + due + " " + plural(due, "дедлайн", "дедлайна", "дедлайнов") + "</div>" : "") + "</div>"; }
   $("#strip").innerHTML = h;
 }
 function radar() { const s = signals(); const lim = document.body.classList.contains("mini") ? 6 : 99;
@@ -126,18 +126,46 @@ function radar() { const s = signals(); const lim = document.body.classList.cont
   try { navigator.setAppBadge && (red ? navigator.setAppBadge(red) : navigator.clearAppBadge()); } catch (e) {}
   if (window.pultNative) { const n = $("#ccap").firstChild; window.pultNative.setStatus({ red, items: s.map((x) => ({ s: x[0], t: x[2] + (x[3] ? " — " + x[3] : "") })), next: $("#cnum").textContent + " " + (n ? n.textContent : "") }); } }
 const opts = (arr, sel) => arr.map((o) => "<option" + (o === sel ? " selected" : "") + ">" + esc(o) + "</option>").join("");
-function taskList() {
-  const fp = $("#fP").value, fd = $("#fDone").checked, pr = (t) => PR.indexOf(t.priority);
-  const l = tasks.filter((t) => (fd || open(t)) && (!fp || t.project_id === fp));
-  l.sort((a, b) => (open(b) - open(a)) || ((days(effDue(a)) ?? 9999) - (days(effDue(b)) ?? 9999)) || pr(a) - pr(b));
-  if (!l.length) { $("#tasks").innerHTML = '<div class="empty">' + (tasks.length ? "По этому фильтру задач нет." : "Задач пока нет. Добавь первую сверху.") + "</div>"; return; }
-  $("#tasks").innerHTML = l.map((t) => { const e = effDue(t), d = days(e), cls = d === null || !open(t) ? "" : d <= 1 ? "r" : d <= 3 ? "a" : "";
-    return '<div class="row' + (open(t) ? "" : " done") + '" data-id="' + esc(t.id) + '"><input type="checkbox" data-f="done"' + (open(t) ? "" : " checked") + ' aria-label="Готово"><div><input class="tt" data-f="title" value="' + esc(t.title) + '"><span class="pj">' + (PN(t.project_id) ? '<i class="tdot" style="background:' + tcol(PN(t.project_id)) + '"></i>' : "") + esc(PN(t.project_id) ? PN(t.project_id).name + " · " + (PN(t.project_id).type || "Личный") : "без проекта") + (t.due ? "" : e ? " · по дате события" : "") + '</span></div><select data-f="status">' + opts(ST, t.status) + '</select><select data-f="priority">' + opts(PR, t.priority) + '</select><input type="date" data-f="due" value="' + esc(t.due || "") + '" aria-label="Дедлайн"><span class="dl ' + cls + '">' + (d === null ? "" : d < 0 ? "−" + -d + " дн" : d === 0 ? "сегодня" : d + " дн") + '</span><button class="x" data-f="del" aria-label="Удалить">×</button>' + (t.note || t._n ? '<textarea class="note" data-f="note" rows="1" placeholder="Заметка">' + esc(t.note || "") + "</textarea>" : "") + "</div>"; }).join("");
+function rowHtml(t, withProj) {
+  const e = effDue(t), d = days(e), cls = d === null || !open(t) ? "" : d <= 1 ? "r" : d <= 3 ? "a" : "", P = PN(t.project_id);
+  const label = withProj ? (P ? '<button class="plink" data-open="' + esc(P.id) + '"><i class="tdot" style="background:' + tcol(P) + '"></i>' + esc(P.name) + "</button>" : "без проекта") : "";
+  const hint = t.due ? "" : e ? (withProj ? " · " : "") + "по дате события" : "";
+  return '<div class="row' + (open(t) ? "" : " done") + '" data-id="' + esc(t.id) + '"><input type="checkbox" data-f="done"' + (open(t) ? "" : " checked") + ' aria-label="Готово"><div><input class="tt" data-f="title" value="' + esc(t.title) + '"><span class="pj">' + label + esc(hint) + '</span></div><select data-f="status">' + opts(ST, t.status) + '</select><select data-f="priority">' + opts(PR, t.priority) + '</select><input type="date" data-f="due" value="' + esc(t.due || "") + '" aria-label="Дедлайн"><span class="dl ' + cls + '">' + (d === null || !open(t) ? "" : d < 0 ? "−" + -d + " дн" : d === 0 ? "сегодня" : d + " дн") + '</span><button class="x" data-f="del" aria-label="Удалить">×</button>' + (t.note || t._n ? '<textarea class="note" data-f="note" rows="1" placeholder="Заметка">' + esc(t.note || "") + "</textarea>" : "") + "</div>";
 }
+const pr = (t) => PR.indexOf(t.priority);
+const sortTasks = (l) => l.sort((a, b) => (open(b) - open(a)) || ((days(effDue(a)) ?? 9999) - (days(effDue(b)) ?? 9999)) || pr(a) - pr(b));
+function taskList() {
+  const fp = $("#fP").value, fd = $("#fDone").checked;
+  const l = sortTasks(tasks.filter((t) => (fd || open(t)) && (!fp || t.project_id === fp)));
+  $("#tasks").innerHTML = l.length ? l.map((t) => rowHtml(t, true)).join("") : '<div class="empty">' + (tasks.length ? "По этому фильтру задач нет." : "Задач пока нет. Открой проект и впиши задачи, или добавь сверху.") + "</div>";
+}
+function progress(p) { const all = tasks.filter((t) => t.project_id === p.id), done = all.filter((t) => !open(t)).length; return { all: all.length, done, open: all.length - done }; }
+function dateRange(p) { return p.date ? fmt(p.date) + (p.end_date && p.end_date !== p.date ? " – " + fmt(p.end_date) : "") : "без даты"; }
 function projList() {
   const l = [...projects].sort((a, b) => (live(b) - live(a)) || ((days(a.date) ?? 9999) - (days(b.date) ?? 9999)));
-  $("#plist").innerHTML = l.length ? l.map((p) => '<div class="pf' + (live(p) ? "" : " past") + '" data-id="' + esc(p.id) + '"><input class="tt" data-f="name" value="' + esc(p.name) + '"><input type="date" data-f="date" value="' + esc(p.date || "") + '" aria-label="Дата начала" title="Дата начала"><input type="date" data-f="end_date" value="' + esc(p.end_date || "") + '" aria-label="Дата окончания" title="Дата окончания (если больше одного дня)"><select data-f="type" aria-label="Тип" class="tsel" style="border-left:6px solid ' + tcol(p) + '">' + opts(TYPES, p.type) + '</select><input data-f="next" value="' + esc(p.next || "") + '" placeholder="Следующий шаг"><button class="x" data-f="del" aria-label="Удалить">×</button></div>').join("") : '<div class="empty">Проектов пока нет.</div>';
+  $("#plist").innerHTML = l.length ? l.map((p) => { const g = progress(p), d = days(p.date);
+    return '<div class="pcard' + (live(p) ? "" : " past") + '" data-open="' + esc(p.id) + '" role="button" tabindex="0" style="border-left-color:' + tcol(p) + '"><div class="pc1"><b>' + esc(p.name) + '</b><span>' + esc((p.type || "Личный") + " · " + dateRange(p)) + '</span></div><div class="pc2"><span class="pcnt">' + (g.all ? g.done + "/" + g.all : "нет задач") + '</span>' + (d !== null && d >= 0 && live(p) ? '<span class="pdays">' + (d === 0 ? "сегодня" : d + " дн") + "</span>" : "") + '<i class="pbar"><i style="width:' + (g.all ? Math.round((g.done / g.all) * 100) : 0) + '%"></i></i></div><span class="pgo">›</span></div>'; }).join("") : '<div class="empty">Проектов пока нет. Добавь первый ниже.</div>';
 }
+
+/* ---------- карточка проекта ---------- */
+let curP = null;
+function projView() {
+  const p = PN(curP); if (!p) { closeProject(); return; }
+  const v = $("#pview"); v.dataset.id = p.id;
+  const set = (sel, val) => { const el = v.querySelector(sel); if (el && document.activeElement !== el) el.value = val ?? ""; };
+  set('[data-f="name"]', p.name); set('[data-f="type"]', p.type || "Личный"); set('[data-f="date"]', p.date); set('[data-f="end_date"]', p.end_date); set('[data-f="next"]', p.next);
+  v.querySelector('[data-f="type"]').style.borderLeftColor = tcol(p);
+  const g = progress(p), d = days(p.date);
+  $("#pvMeta").innerHTML = '<span class="pvd">' + (d === null ? "Без даты" : d < 0 ? "Прошёл" : d === 0 ? "Сегодня" : "Через " + dn(d)) + '</span><span>Готово ' + g.done + " из " + g.all + '</span><i class="pbar"><i style="width:' + (g.all ? Math.round((g.done / g.all) * 100) : 0) + '%"></i></i>';
+  const sd = $("#pvDone").checked;
+  const l = sortTasks(tasks.filter((t) => t.project_id === p.id && (sd || open(t))));
+  $("#ptasks").innerHTML = l.length ? l.map((t) => rowHtml(t, false)).join("") : '<div class="empty">' + (g.all ? "Все задачи готовы." : "Задач пока нет. Впиши первую выше или вставь списком.") + "</div>";
+}
+function openProject(id) { if (!PN(id)) return; curP = id; document.body.classList.add("inproj"); $("#pview").hidden = false; if (location.hash !== "#p-" + id) history.pushState(null, "", "#p-" + id); projView(); window.scrollTo(0, 0); }
+function closeProject() { curP = null; document.body.classList.remove("inproj"); $("#pview").hidden = true; if (location.hash.startsWith("#p-")) history.pushState(null, "", location.pathname + location.search); render(); }
+function route() { const m = location.hash.match(/^#p-([0-9a-f-]{36})$/); if (m && PN(m[1])) openProject(m[1]); else if (curP) closeProject(); }
+window.addEventListener("popstate", route);
+
 function selects() {
   const a = $("#aP").value, f = $("#fP").value;
   $("#aP").innerHTML = '<option value="">Без проекта</option>' + projects.filter(live).map((p) => '<option value="' + esc(p.id) + '"' + (p.id === a ? " selected" : "") + ">" + esc(p.name) + "</option>").join("");
@@ -145,31 +173,47 @@ function selects() {
 }
 function render() {
   const ae = document.activeElement; if (ae && ae.dataset && ae.dataset.dirty) return;
-  header(); radar(); selects(); taskList(); projList();
+  header(); radar(); selects(); taskList(); projList(); if (curP) projView();
   $("#foot").textContent = "Открыто задач: " + tasks.filter(open).length + " · проектов: " + projects.filter(live).length;
 }
 
 /* ---------- события ---------- */
 const nullify = (f, v) => (["due", "date", "end_date"].includes(f) && !v ? null : v);
-$("#tasks").addEventListener("input", (e) => (e.target.dataset.dirty = 1));
-$("#tasks").addEventListener("change", (e) => { const r = e.target.closest(".row"); if (!r) return; const f = e.target.dataset.f; delete e.target.dataset.dirty;
-  if (f === "done") upd("tasks", r.dataset.id, { status: e.target.checked ? "Готово" : "В работе" });
-  else if (f === "title" && !e.target.value.trim()) render();
-  else if (f) upd("tasks", r.dataset.id, { [f]: nullify(f, e.target.value.trim()) }); });
-$("#tasks").addEventListener("click", (e) => { const r = e.target.closest(".row"); if (!r || e.target.dataset.f !== "del") return; const b = e.target;
-  if (b.dataset.c) del("tasks", r.dataset.id); else { b.dataset.c = 1; b.textContent = "?"; toast("Нажми ещё раз, чтобы удалить"); setTimeout(() => { delete b.dataset.c; b.textContent = "×"; }, 2500); } });
-$("#tasks").addEventListener("dblclick", (e) => { const r = e.target.closest(".row"); if (!r || e.target.dataset.f !== "title") return; const t = tasks.find((x) => x.id === r.dataset.id); if (t && !t.note) { t._n = 1; taskList(); } });
-$("#plist").addEventListener("input", (e) => (e.target.dataset.dirty = 1));
-$("#plist").addEventListener("change", (e) => { const r = e.target.closest(".pf"); if (!r) return; const f = e.target.dataset.f; delete e.target.dataset.dirty; if (!f) return;
-  const v = e.target.value.trim(); if (f === "name" && !v) { render(); return; } upd("projects", r.dataset.id, { [f]: nullify(f, v) }); });
-$("#plist").addEventListener("click", (e) => { const r = e.target.closest(".pf"); if (!r || e.target.dataset.f !== "del") return; const b = e.target;
-  if (b.dataset.c) del("projects", r.dataset.id); else { b.dataset.c = 1; b.textContent = "?"; toast("Ещё раз — удалить проект (задачи останутся)"); setTimeout(() => { delete b.dataset.c; b.textContent = "×"; }, 2500); } });
+function bindTasks(el) {
+  el.addEventListener("input", (e) => (e.target.dataset.dirty = 1));
+  el.addEventListener("change", (e) => { const r = e.target.closest(".row"); if (!r) return; const f = e.target.dataset.f; delete e.target.dataset.dirty;
+    if (f === "done") upd("tasks", r.dataset.id, { status: e.target.checked ? "Готово" : "В работе" });
+    else if (f === "title" && !e.target.value.trim()) render();
+    else if (f) upd("tasks", r.dataset.id, { [f]: nullify(f, e.target.value.trim()) }); });
+  el.addEventListener("click", (e) => { const o = e.target.closest("[data-open]"); if (o) { openProject(o.dataset.open); return; }
+    const r = e.target.closest(".row"); if (!r || e.target.dataset.f !== "del") return; const b = e.target;
+    if (b.dataset.c) del("tasks", r.dataset.id); else { b.dataset.c = 1; b.textContent = "?"; toast("Нажми ещё раз, чтобы удалить"); setTimeout(() => { delete b.dataset.c; b.textContent = "×"; }, 2500); } });
+  el.addEventListener("dblclick", (e) => { const r = e.target.closest(".row"); if (!r || e.target.dataset.f !== "title") return; const t = tasks.find((x) => x.id === r.dataset.id); if (t && !t.note) { t._n = 1; render(); } });
+}
+bindTasks($("#tasks")); bindTasks($("#ptasks"));
+$("#plist").addEventListener("click", (e) => { const c = e.target.closest("[data-open]"); if (c) openProject(c.dataset.open); });
+$("#plist").addEventListener("keydown", (e) => { if (e.key === "Enter") { const c = e.target.closest("[data-open]"); if (c) openProject(c.dataset.open); } });
+$("#strip").addEventListener("click", (e) => { const c = e.target.closest("[data-open]"); if (c) openProject(c.dataset.open); });
+// поля карточки проекта
+$("#pview").addEventListener("input", (e) => { if (e.target.closest(".pvhead")) e.target.dataset.dirty = 1; });
+$("#pview").addEventListener("change", (e) => { if (!e.target.closest(".pvhead") || !curP) return; const f = e.target.dataset.f; delete e.target.dataset.dirty; if (!f) return;
+  const v = e.target.value.trim(); if (f === "name" && !v) { projView(); return; } upd("projects", curP, { [f]: nullify(f, v) }); });
+$("#pvBack").addEventListener("click", () => (history.length > 1 && location.hash.startsWith("#p-") ? history.back() : closeProject()));
+$("#pvDone").addEventListener("change", projView);
+$("#pvAdd").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#pvT").value.trim(); if (!title || !curP) return;
+  ins("tasks", { title, project_id: curP, priority: $("#pvPr").value, due: $("#pvD").value || null }); $("#pvT").value = ""; $("#pvT").focus(); });
+$("#pvBulkGo").addEventListener("click", async () => { if (!curP) return; const lines = $("#pvBulk").value.split("\n").map((x) => x.replace(/^\s*([-•*–]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+  if (!lines.length) return; const rows = lines.map((title) => ({ title, project_id: curP, priority: $("#pvPr").value }));
+  const { data, error } = await sb.from("tasks").insert(rows).select(); if (error) { toast("Не сохранилось: " + error.message); return; }
+  tasks.push(...data); $("#pvBulk").value = ""; $("#pvBulkBox").open = false; toast("Добавлено задач: " + data.length); render(); });
+$("#pvDel").addEventListener("click", (e) => { const b = e.currentTarget; if (!curP) return;
+  if (b.dataset.c) { const id = curP; closeProject(); del("projects", id); } else { b.dataset.c = 1; b.textContent = "Точно удалить? Задачи останутся без проекта"; setTimeout(() => { delete b.dataset.c; b.textContent = "Удалить проект"; }, 3500); } });
 $("#addForm").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#aT").value.trim(); if (!title) return;
   ins("tasks", { title, project_id: $("#aP").value || null, priority: $("#aPr").value, due: $("#aD").value || null }); $("#aT").value = ""; $("#aD").value = ""; $("#aT").focus(); });
 $("#miniAdd").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#mT").value.trim(); if (!title) return; ins("tasks", { title }); $("#mT").value = ""; });
-$("#pAdd").addEventListener("submit", (e) => { e.preventDefault(); const name = $("#pN").value.trim(); if (!name) return; ins("projects", { name, type: $("#pT").value, date: $("#pD").value || null, end_date: $("#pE").value || null }); $("#pN").value = ""; $("#pD").value = ""; $("#pE").value = ""; });
+$("#pAdd").addEventListener("submit", (e) => { e.preventDefault(); const name = $("#pN").value.trim(); if (!name) return; ins("projects", { name, type: $("#pT").value, date: $("#pD").value || null, end_date: $("#pE").value || null }).then((p) => p && openProject(p.id)); $("#pN").value = ""; $("#pD").value = ""; $("#pE").value = ""; });
 $("#fP").addEventListener("change", taskList); $("#fDone").addEventListener("change", taskList);
-document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { view = b.dataset.v; document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b)); $("#tasks").hidden = view !== "tasks"; $("#projects").hidden = view !== "projects"; $("#tf").style.visibility = view === "tasks" ? "visible" : "hidden"; }));
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { view = b.dataset.v; document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b)); $("#tasks").hidden = view !== "tasks"; $("#projects").hidden = view !== "projects"; $("#tf").hidden = view !== "tasks"; }));
 
 /* мини-режим (компактное окно-виджет) */
 const setMini = (on) => { document.body.classList.toggle("mini", on); $("#miniBtn").textContent = on ? "Полный" : "Мини"; try { localStorage.setItem("pult-mini", on ? "1" : ""); } catch (e) {} if (started) radar(); };

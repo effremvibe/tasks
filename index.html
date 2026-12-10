@@ -42,14 +42,42 @@
  </div>
 </header>
 
-<section class="band" id="radarBand">
+<section class="band" id="pview" hidden>
+ <div class="wrap">
+  <div class="pvtop"><button class="btn ghost" id="pvBack">← Назад</button><button class="btn ghost danger" id="pvDel">Удалить проект</button></div>
+  <div class="pvhead">
+   <input class="pvname" data-f="name" aria-label="Название проекта">
+   <div class="pvfields">
+    <label class="dlab">Тип<select data-f="type" class="tsel"><option>Личный</option><option>Координация</option><option>Помощь</option></select></label>
+    <label class="dlab">Начало<input type="date" data-f="date"></label>
+    <label class="dlab">Конец<input type="date" data-f="end_date"></label>
+   </div>
+   <input data-f="next" class="pvnext" placeholder="Следующий шаг или заметка по проекту">
+  </div>
+  <div class="pvmeta" id="pvMeta"></div>
+  <form class="pvadd" id="pvAdd">
+   <input id="pvT" placeholder="Новая задача — Enter, чтобы добавить" autocomplete="off">
+   <input type="date" id="pvD" aria-label="Дедлайн">
+   <select id="pvPr" aria-label="Приоритет"><option>Высокий</option><option selected>Средний</option><option>Низкий</option></select>
+   <button class="btn">+</button>
+  </form>
+  <details class="bulk" id="pvBulkBox"><summary>Вписать списком</summary>
+   <textarea id="pvBulk" rows="6" placeholder="Каждая строка — отдельная задача&#10;Кейтеринг&#10;Хостес&#10;Тайминг"></textarea>
+   <button class="btn" id="pvBulkGo" type="button">Добавить всё</button>
+  </details>
+  <div class="pvlisthead"><h2>Задачи проекта</h2><label class="muted small"><input type="checkbox" id="pvDone"> готовые</label></div>
+  <div class="list" id="ptasks"></div>
+ </div>
+</section>
+
+<section class="band list-only" id="radarBand">
  <div class="wrap">
   <h2>Радар: где горит</h2>
   <div class="radar" id="radar"></div>
  </div>
 </section>
 
-<section class="band tight full-only">
+<section class="band tight full-only list-only">
  <div class="wrap">
   <h2>Новая задача</h2>
   <form class="add" id="addForm">
@@ -62,7 +90,7 @@
  </div>
 </section>
 
-<section class="band tight full-only">
+<section class="band tight full-only list-only">
  <div class="wrap">
   <div class="tabs">
    <button class="tab on" data-v="tasks">Задачи</button><button class="tab" data-v="projects">Проекты</button>
