@@ -197,7 +197,8 @@ body.mini .stage{padding-top:max(14px,env(safe-area-inset-top))}
 
 /* быстрый дедлайн */
 .qd{display:flex;gap:6px;align-items:center;min-width:0}
-.qd button{flex:none;height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px;font-size:14px;font-weight:600;color:var(--soft)}
+.qd button{flex:none;height:44px;border:1px solid var(--soft);background:var(--bg);border-radius:10px;padding:0 12px;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;touch-action:manipulation}
+.qd button:active{transform:scale(.96)}
 .qd button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .qd input[type=date]{flex:1;min-width:0}
 .qd .qx{padding:0;width:36px;font-size:18px;display:none}

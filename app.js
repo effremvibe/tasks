@@ -1,6 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=14";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=15";
 
+const APP_VERSION = 15;
 const ST = ["Не начато", "Запрошено", "В работе", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
 const TYPES = ["Личный", "Координация", "Помощь"];
@@ -284,7 +285,7 @@ function render() {
   const ae = document.activeElement; if (ae && ae.dataset && ae.dataset.dirty) return;
   if (drag && drag.on) { setTimeout(render, 400); return; }
   header(); radar(); selects(); taskList(); projList(); if (curP) projView();
-  $("#foot").textContent = "Открыто задач: " + tasks.filter(open).length + " · проектов: " + projects.filter(live).length;
+  $("#foot").textContent = "Открыто задач: " + tasks.filter(open).length + " · проектов: " + projects.filter(live).length + " · версия " + APP_VERSION;
 }
 
 /* ---------- события ---------- */
