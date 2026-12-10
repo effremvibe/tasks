@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -65,8 +65,8 @@
    <textarea id="pvBulk" rows="6" placeholder="Каждая строка — отдельная задача&#10;Кейтеринг&#10;Хостес&#10;Тайминг"></textarea>
    <button class="btn" id="pvBulkGo" type="button">Добавить всё</button>
   </details>
-  <div class="pvlisthead"><h2>Задачи проекта</h2><label class="muted small"><input type="checkbox" id="pvDone"> готовые</label></div>
-  <div class="list" id="ptasks"></div>
+  <div class="pvlisthead"><h2>Задачи проекта</h2><span class="muted small">Перетаскивай карточки между колонками · на телефоне — долгим нажатием</span></div>
+  <div id="ptasks"></div>
  </div>
 </section>
 
@@ -94,9 +94,9 @@
  <div class="wrap">
   <div class="tabs">
    <button class="tab on" data-v="projects">Проекты</button><button class="tab" data-v="tasks">Задачи</button>
-   <div class="f" id="tf" hidden><select id="fP" aria-label="Фильтр по проекту"></select><label><input type="checkbox" id="fDone"> готовые</label></div>
+   <div class="f" id="tf" hidden><select id="fP" aria-label="Фильтр по проекту"></select></div>
   </div>
-  <div class="list" id="tasks" hidden></div>
+  <div id="tasks" hidden></div>
   <div id="projects">
    <div class="list" id="plist"></div>
    <form class="pf padd" id="pAdd"><input id="pN" placeholder="Новый проект" required><label class="dlab">Тип<select id="pT"><option selected>Личный</option><option>Координация</option><option>Помощь</option></select></label><label class="dlab">Начало<input type="date" id="pD"></label><label class="dlab">Конец (если несколько дней)<input type="date" id="pE"></label><button class="btn">Добавить проект</button></form>
@@ -108,8 +108,22 @@
 <form class="mini-add" id="miniAdd"><input id="mT" placeholder="Быстрая задача" autocomplete="off"><button class="btn">+</button></form>
 </div>
 
+<div class="editor" id="editor" hidden>
+ <form class="edbox" id="edForm">
+  <div class="edtop"><b id="edH">Задача</b><button type="button" class="x" id="edCancel" aria-label="Закрыть">×</button></div>
+  <input id="edTitle" placeholder="Что сделать" autocomplete="off" required>
+  <div class="edgrid">
+   <label class="dlab">Статус<select id="edSt"><option>Не начато</option><option>Запрошено</option><option>В работе</option><option>Готово</option></select></label>
+   <label class="dlab">Приоритет<select id="edPr"><option>Высокий</option><option>Средний</option><option>Низкий</option></select></label>
+   <label class="dlab">Дедлайн<input type="date" id="edDue"></label>
+   <label class="dlab">Проект<select id="edProj"></select></label>
+  </div>
+  <textarea id="edNote" rows="3" placeholder="Заметка"></textarea>
+  <div class="edbtns"><button type="button" class="btn ghost danger" id="edDel">Удалить</button><button class="btn">Сохранить</button></div>
+ </form>
+</div>
 <div class="toast" id="toast" hidden></div>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>

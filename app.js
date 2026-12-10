@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=9";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=10";
 
-const ST = ["Не начато", "Запрошено", "В работе", "На согласовании", "Готово"];
+const ST = ["Не начато", "Запрошено", "В работе", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
 const TYPES = ["Личный", "Координация", "Помощь"];
 const TC = { "Личный": "#2fae62", "Координация": "#ff8a1f", "Помощь": "#ffc933" };
@@ -134,10 +134,92 @@ function rowHtml(t, withProj) {
 }
 const pr = (t) => PR.indexOf(t.priority);
 const sortTasks = (l) => l.sort((a, b) => (open(b) - open(a)) || ((days(effDue(a)) ?? 9999) - (days(effDue(b)) ?? 9999)) || pr(a) - pr(b));
+/* ---------- доска (канбан) ---------- */
+const colOf = (t) => (ST.includes(t.status) ? t.status : t.status === "На согласовании" ? "В работе" : "Не начато");
+function cardHtml(t, withProj) {
+  const e = effDue(t), d = days(e), P = PN(t.project_id), isOpen = open(t);
+  const cls = d === null || !isOpen ? "" : d <= 1 ? "r" : d <= 3 ? "a" : "";
+  const due = t.due ? (d < 0 ? "просрочено " + -d + " дн" : d === 0 ? "сегодня" : d === 1 ? "завтра" : fmt(t.due)) : "";
+  return '<div class="card' + (isOpen ? "" : " cdone") + '" data-id="' + esc(t.id) + '"><div class="ct">' + esc(t.title) + "</div>" +
+    '<div class="cm">' + (withProj && P ? '<span class="cp"><i class="tdot" style="background:' + tcol(P) + '"></i>' + esc(P.name) + "</span>" : "") +
+    (due ? '<span class="cdue ' + cls + '">' + esc(due) + "</span>" : !isOpen || d === null ? "" : '<span class="cdue soft ' + cls + '">' + (d === 0 ? "день события" : d < 0 ? "" : "до события " + d + " дн") + "</span>") +
+    (t.priority === "Высокий" && isOpen ? '<span class="chi">высокий</span>' : "") + (t.note ? '<span class="cnote">✎</span>' : "") + "</div></div>";
+}
+function boardHtml(list, withProj, projId) {
+  return '<div class="board">' + ST.map((st) => {
+    let l = sortTasks(list.filter((t) => colOf(t) === st)); const total = l.length;
+    if (st === "Готово") l = l.sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || ""))).slice(0, 15);
+    return '<div class="col" data-st="' + esc(st) + '"><div class="colh"><b>' + esc(st) + "</b><span>" + total + '</span></div><div class="cards">' +
+      (l.length ? l.map((t) => cardHtml(t, withProj)).join("") : '<div class="cempty">Перетащи сюда</div>') +
+      (st === "Готово" && total > l.length ? '<div class="cmore">и ещё ' + (total - l.length) + "</div>" : "") +
+      "</div>" + (st === "Не начато" ? '<button class="cadd" data-add="' + esc(projId || "") + '">+ Задача</button>' : "") + "</div>";
+  }).join("") + "</div>";
+}
+
+/* перетаскивание: мышь — сразу, палец — долгое нажатие */
+let drag = null;
+function noScroll(e) { if (drag && drag.on) e.preventDefault(); }
+document.addEventListener("touchmove", noScroll, { passive: false });
+document.addEventListener("pointerdown", (e) => {
+  const c = e.target.closest(".card"); if (!c || e.button > 0) return;
+  drag = { el: c, id: c.dataset.id, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== "mouse", pid: e.pointerId };
+  if (drag.touch) drag.timer = setTimeout(() => startDrag(e.clientX, e.clientY), 280);
+});
+function startDrag(x, y) {
+  if (!drag || drag.on) return; drag.on = true;
+  const r = drag.el.getBoundingClientRect(); drag.dx = x - r.left; drag.dy = y - r.top;
+  const g = drag.el.cloneNode(true); g.className = "card ghost"; g.style.width = r.width + "px"; document.body.appendChild(g); drag.ghost = g;
+  drag.el.classList.add("dragging"); moveGhost(x, y); try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
+}
+function moveGhost(x, y) {
+  drag.ghost.style.transform = "translate(" + (x - drag.dx) + "px," + (y - drag.dy) + "px) rotate(2deg)";
+  document.querySelectorAll(".col.over").forEach((c) => c.classList.remove("over"));
+  const under = document.elementFromPoint(x, y); const col = under && under.closest(".col"); drag.col = col; if (col) col.classList.add("over");
+  const b = drag.el.closest(".board"); if (b && b.scrollWidth > b.clientWidth) { const br = b.getBoundingClientRect(); if (x > br.right - 40) b.scrollLeft += 14; else if (x < br.left + 40) b.scrollLeft -= 14; }
+}
+document.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const moved = Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
+  if (!drag.on) { if (drag.touch) { if (moved > 10) { clearTimeout(drag.timer); drag = null; } return; } if (moved > 6) startDrag(e.clientX, e.clientY); else return; }
+  moveGhost(e.clientX, e.clientY);
+});
+function endDrag(e, cancel) {
+  if (!drag || (e && e.pointerId !== drag.pid)) return; clearTimeout(drag.timer);
+  const d = drag; drag = null;
+  if (!d.on) { if (!cancel && e.type === "pointerup") openEditor(d.id); return; }
+  d.ghost.remove(); d.el.classList.remove("dragging"); document.querySelectorAll(".col.over").forEach((c) => c.classList.remove("over"));
+  const st = !cancel && d.col && d.col.dataset.st; const t = tasks.find((x) => x.id === d.id);
+  if (st && t && colOf(t) !== st) upd("tasks", d.id, { status: st });
+}
+document.addEventListener("pointerup", (e) => endDrag(e, false));
+document.addEventListener("pointercancel", (e) => endDrag(e, true));
+document.addEventListener("contextmenu", (e) => { if (e.target.closest(".card")) e.preventDefault(); });
+
+/* редактор задачи */
+let edId = null;
+function openEditor(id, preset) {
+  const t = id ? tasks.find((x) => x.id === id) : null; if (id && !t) return; edId = id;
+  $("#edTitle").value = t ? t.title : ""; $("#edDue").value = t ? t.due || "" : "";
+  $("#edPr").value = t ? t.priority : "Средний"; $("#edSt").value = t ? colOf(t) : "Не начато"; $("#edNote").value = t ? t.note || "" : "";
+  $("#edProj").innerHTML = '<option value="">Без проекта</option>' + projects.filter((p) => live(p) || (t && p.id === t.project_id)).map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>").join("");
+  $("#edProj").value = t ? t.project_id || "" : preset || "";
+  $("#edDel").hidden = !t; $("#edH").textContent = t ? "Задача" : "Новая задача";
+  $("#editor").hidden = false; if (!t) setTimeout(() => $("#edTitle").focus(), 50);
+}
+const closeEditor = () => { $("#editor").hidden = true; edId = null; };
+$("#editor").addEventListener("click", (e) => { if (e.target.id === "editor") closeEditor(); });
+$("#edCancel").addEventListener("click", closeEditor);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#editor").hidden) closeEditor(); });
+$("#edForm").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#edTitle").value.trim(); if (!title) return;
+  const row = { title, due: $("#edDue").value || null, priority: $("#edPr").value, status: $("#edSt").value, note: $("#edNote").value.trim(), project_id: $("#edProj").value || null };
+  if (edId) upd("tasks", edId, row); else ins("tasks", row); closeEditor(); });
+$("#edDel").addEventListener("click", (e) => { const b = e.currentTarget; if (!edId) return;
+  if (b.dataset.c) { del("tasks", edId); closeEditor(); delete b.dataset.c; b.textContent = "Удалить"; } else { b.dataset.c = 1; b.textContent = "Точно удалить?"; setTimeout(() => { delete b.dataset.c; b.textContent = "Удалить"; }, 3000); } });
+document.addEventListener("click", (e) => { const a = e.target.closest("[data-add]"); if (a) openEditor(null, a.dataset.add || curP || ""); });
+
 function taskList() {
-  const fp = $("#fP").value, fd = $("#fDone").checked;
-  const l = sortTasks(tasks.filter((t) => (fd || open(t)) && (!fp || t.project_id === fp)));
-  $("#tasks").innerHTML = l.length ? l.map((t) => rowHtml(t, true)).join("") : '<div class="empty">' + (tasks.length ? "По этому фильтру задач нет." : "Задач пока нет. Открой проект и впиши задачи, или добавь сверху.") + "</div>";
+  const fp = $("#fP").value;
+  $("#tasks").innerHTML = boardHtml(tasks.filter((t) => !fp || t.project_id === fp), !fp, fp);
 }
 function progress(p) { const all = tasks.filter((t) => t.project_id === p.id), done = all.filter((t) => !open(t)).length; return { all: all.length, done, open: all.length - done }; }
 function dateRange(p) { return p.date ? fmt(p.date) + (p.end_date && p.end_date !== p.date ? " – " + fmt(p.end_date) : "") : "без даты"; }
@@ -157,9 +239,7 @@ function projView() {
   v.querySelector('[data-f="type"]').style.borderLeftColor = tcol(p);
   const g = progress(p), d = days(p.date);
   $("#pvMeta").innerHTML = '<span class="pvd">' + (d === null ? "Без даты" : d < 0 ? "Прошёл" : d === 0 ? "Сегодня" : "Через " + dn(d)) + '</span><span>Готово ' + g.done + " из " + g.all + '</span><i class="pbar"><i style="width:' + (g.all ? Math.round((g.done / g.all) * 100) : 0) + '%"></i></i>';
-  const sd = $("#pvDone").checked;
-  const l = sortTasks(tasks.filter((t) => t.project_id === p.id && (sd || open(t))));
-  $("#ptasks").innerHTML = l.length ? l.map((t) => rowHtml(t, false)).join("") : '<div class="empty">' + (g.all ? "Все задачи готовы." : "Задач пока нет. Впиши первую выше или вставь списком.") + "</div>";
+  $("#ptasks").innerHTML = boardHtml(tasks.filter((t) => t.project_id === p.id), false, p.id);
 }
 function openProject(id) { if (!PN(id)) return; curP = id; document.body.classList.add("inproj"); $("#pview").hidden = false; if (location.hash !== "#p-" + id) history.pushState(null, "", "#p-" + id); projView(); window.scrollTo(0, 0); }
 function closeProject() { curP = null; document.body.classList.remove("inproj"); $("#pview").hidden = true; if (location.hash.startsWith("#p-")) history.pushState(null, "", location.pathname + location.search); render(); }
@@ -173,6 +253,7 @@ function selects() {
 }
 function render() {
   const ae = document.activeElement; if (ae && ae.dataset && ae.dataset.dirty) return;
+  if (drag && drag.on) { setTimeout(render, 400); return; }
   header(); radar(); selects(); taskList(); projList(); if (curP) projView();
   $("#foot").textContent = "Открыто задач: " + tasks.filter(open).length + " · проектов: " + projects.filter(live).length;
 }
@@ -199,7 +280,6 @@ $("#pview").addEventListener("input", (e) => { if (e.target.closest(".pvhead")) 
 $("#pview").addEventListener("change", (e) => { if (!e.target.closest(".pvhead") || !curP) return; const f = e.target.dataset.f; delete e.target.dataset.dirty; if (!f) return;
   const v = e.target.value.trim(); if (f === "name" && !v) { projView(); return; } upd("projects", curP, { [f]: nullify(f, v) }); });
 $("#pvBack").addEventListener("click", () => (history.length > 1 && location.hash.startsWith("#p-") ? history.back() : closeProject()));
-$("#pvDone").addEventListener("change", projView);
 $("#pvAdd").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#pvT").value.trim(); if (!title || !curP) return;
   ins("tasks", { title, project_id: curP, priority: $("#pvPr").value, due: $("#pvD").value || null }); $("#pvT").value = ""; $("#pvT").focus(); });
 $("#pvBulkGo").addEventListener("click", async () => { if (!curP) return; const lines = $("#pvBulk").value.split("\n").map((x) => x.replace(/^\s*([-•*–]|\d+[.)])\s*/, "").trim()).filter(Boolean);
@@ -212,7 +292,7 @@ $("#addForm").addEventListener("submit", (e) => { e.preventDefault(); const titl
   ins("tasks", { title, project_id: $("#aP").value || null, priority: $("#aPr").value, due: $("#aD").value || null }); $("#aT").value = ""; $("#aD").value = ""; $("#aT").focus(); });
 $("#miniAdd").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#mT").value.trim(); if (!title) return; ins("tasks", { title }); $("#mT").value = ""; });
 $("#pAdd").addEventListener("submit", (e) => { e.preventDefault(); const name = $("#pN").value.trim(); if (!name) return; ins("projects", { name, type: $("#pT").value, date: $("#pD").value || null, end_date: $("#pE").value || null }).then((p) => p && openProject(p.id)); $("#pN").value = ""; $("#pD").value = ""; $("#pE").value = ""; });
-$("#fP").addEventListener("change", taskList); $("#fDone").addEventListener("change", taskList);
+$("#fP").addEventListener("change", taskList);
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { view = b.dataset.v; document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b)); $("#tasks").hidden = view !== "tasks"; $("#projects").hidden = view !== "projects"; $("#tf").hidden = view !== "tasks"; }));
 
 /* мини-режим (компактное окно-виджет) */
