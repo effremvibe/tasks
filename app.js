@@ -3,9 +3,9 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
 const ST = ["Не начато", "Запрошено", "В работе", "На согласовании", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
-const TYPES = ["Координация", "Помощь", "Личный"];
+const TYPES = ["Личный", "Координация", "Помощь"];
 const TC = { "Личный": "#2fae62", "Координация": "#ff8a1f", "Помощь": "#ffc933" };
-const tcol = (p) => TC[(p && p.type) || "Координация"] || TC["Координация"];
+const tcol = (p) => TC[(p && p.type) || "Личный"] || TC["Личный"];
 const STG = ["Заявка/Обновления", "КП в процессе", "Обратная связь", "Подготовка", "Закрытие", "Проведено"];
 const MON = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
@@ -132,7 +132,7 @@ function taskList() {
   l.sort((a, b) => (open(b) - open(a)) || ((days(effDue(a)) ?? 9999) - (days(effDue(b)) ?? 9999)) || pr(a) - pr(b));
   if (!l.length) { $("#tasks").innerHTML = '<div class="empty">' + (tasks.length ? "По этому фильтру задач нет." : "Задач пока нет. Добавь первую сверху.") + "</div>"; return; }
   $("#tasks").innerHTML = l.map((t) => { const e = effDue(t), d = days(e), cls = d === null || !open(t) ? "" : d <= 1 ? "r" : d <= 3 ? "a" : "";
-    return '<div class="row' + (open(t) ? "" : " done") + '" data-id="' + esc(t.id) + '"><input type="checkbox" data-f="done"' + (open(t) ? "" : " checked") + ' aria-label="Готово"><div><input class="tt" data-f="title" value="' + esc(t.title) + '"><span class="pj">' + (PN(t.project_id) ? '<i class="tdot" style="background:' + tcol(PN(t.project_id)) + '"></i>' : "") + esc(PN(t.project_id) ? PN(t.project_id).name + " · " + (PN(t.project_id).type || "Координация") : "без проекта") + (t.due ? "" : e ? " · по дате события" : "") + '</span></div><select data-f="status">' + opts(ST, t.status) + '</select><select data-f="priority">' + opts(PR, t.priority) + '</select><input type="date" data-f="due" value="' + esc(t.due || "") + '" aria-label="Дедлайн"><span class="dl ' + cls + '">' + (d === null ? "" : d < 0 ? "−" + -d + " дн" : d === 0 ? "сегодня" : d + " дн") + '</span><button class="x" data-f="del" aria-label="Удалить">×</button>' + (t.note || t._n ? '<textarea class="note" data-f="note" rows="1" placeholder="Заметка">' + esc(t.note || "") + "</textarea>" : "") + "</div>"; }).join("");
+    return '<div class="row' + (open(t) ? "" : " done") + '" data-id="' + esc(t.id) + '"><input type="checkbox" data-f="done"' + (open(t) ? "" : " checked") + ' aria-label="Готово"><div><input class="tt" data-f="title" value="' + esc(t.title) + '"><span class="pj">' + (PN(t.project_id) ? '<i class="tdot" style="background:' + tcol(PN(t.project_id)) + '"></i>' : "") + esc(PN(t.project_id) ? PN(t.project_id).name + " · " + (PN(t.project_id).type || "Личный") : "без проекта") + (t.due ? "" : e ? " · по дате события" : "") + '</span></div><select data-f="status">' + opts(ST, t.status) + '</select><select data-f="priority">' + opts(PR, t.priority) + '</select><input type="date" data-f="due" value="' + esc(t.due || "") + '" aria-label="Дедлайн"><span class="dl ' + cls + '">' + (d === null ? "" : d < 0 ? "−" + -d + " дн" : d === 0 ? "сегодня" : d + " дн") + '</span><button class="x" data-f="del" aria-label="Удалить">×</button>' + (t.note || t._n ? '<textarea class="note" data-f="note" rows="1" placeholder="Заметка">' + esc(t.note || "") + "</textarea>" : "") + "</div>"; }).join("");
 }
 function projList() {
   const l = [...projects].sort((a, b) => (live(b) - live(a)) || ((days(a.date) ?? 9999) - (days(b.date) ?? 9999)));

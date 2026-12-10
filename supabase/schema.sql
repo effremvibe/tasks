@@ -6,7 +6,7 @@ create table if not exists public.projects (
   name text not null,
   date date,
   end_date date,
-  type text not null default 'Координация',
+  type text not null default 'Личный',
   stage text not null default 'Подготовка',
   next text default '',
   created_at timestamptz not null default now(),
@@ -27,7 +27,8 @@ create table if not exists public.tasks (
 );
 
 -- для базы, созданной раньше: добавить тип проекта
-alter table public.projects add column if not exists type text not null default 'Координация';
+alter table public.projects add column if not exists type text not null default 'Личный';
+alter table public.projects alter column type set default 'Личный';
 
 create index if not exists tasks_user_idx on public.tasks(user_id);
 create index if not exists projects_user_idx on public.projects(user_id);
