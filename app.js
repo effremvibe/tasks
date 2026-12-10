@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=15";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=16";
 
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 const ST = ["Не начато", "Запрошено", "В работе", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
 const TYPES = ["Личный", "Координация", "Помощь"];
@@ -342,8 +342,8 @@ if (window.pultNative) {
 
 /* установка */
 let deferred = null;
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; $("#installBtn").hidden = false; });
-$("#installBtn").addEventListener("click", async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("#installBtn").hidden = true; });
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; if ($("#installBtn")) $("#installBtn").hidden = false; });
+$("#installBtn") && $("#installBtn").addEventListener("click", async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("#installBtn").hidden = true; });
 
 setToday();
 // без top-level await: если getSession задержится, остальной код всё равно должен работать
