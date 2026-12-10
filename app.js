@@ -6,7 +6,6 @@ const PR = ["Высокий", "Средний", "Низкий"];
 const TYPES = ["Личный", "Координация", "Помощь"];
 const TC = { "Личный": "#2fae62", "Координация": "#ff8a1f", "Помощь": "#ffc933" };
 const tcol = (p) => TC[(p && p.type) || "Личный"] || TC["Личный"];
-const STG = ["Заявка/Обновления", "КП в процессе", "Обратная связь", "Подготовка", "Закрытие", "Проведено"];
 const MON = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
 
@@ -31,7 +30,8 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSessio
 
 let tasks = [], projects = [], view = "tasks", channel = null;
 const PN = (id) => projects.find((p) => p.id === id);
-const live = (p) => p && p.stage !== "Проведено";
+// проект «живой», пока не прошла его дата окончания (или начала); без даты — живой
+const live = (p) => { if (!p) return false; const e = days(p.end_date || p.date); return e === null || e >= 0; };
 const open = (t) => t.status !== "Готово";
 const effDue = (t) => t.due || (PN(t.project_id) || {}).date || "";
 
@@ -96,7 +96,7 @@ function signals() {
     else if (d <= 2) out.push([2, d, "Послезавтра дедлайн: " + t.title, (PN(t.project_id) || {}).name || ""]); });
   const byDate = {};
   projects.filter(live).forEach((p) => { const d = days(p.date);
-    if (d === null) { if (p.stage === "Подготовка") out.push([1, 999, p.name + ": нет даты", p.next || "Проект в подготовке без даты"]); return; }
+    if (d === null) { out.push([1, 999, p.name + ": нет даты", p.next || "Без даты радар не видит, когда дедлайн"]); return; }
     if (d < 0) return; (byDate[p.date] = byDate[p.date] || []).push(p);
     const ot = tasks.filter((t) => open(t) && t.project_id === p.id), ns = ot.filter((t) => t.status === "Не начато").length;
     if (d <= 30 && !tasks.some((t) => t.project_id === p.id)) out.push([d <= 7 ? 3 : 2, d, p.name + ": до события " + dn(d) + ", а задач нет", "Либо проект ведётся в голове, либо он брошен"]);
@@ -136,7 +136,7 @@ function taskList() {
 }
 function projList() {
   const l = [...projects].sort((a, b) => (live(b) - live(a)) || ((days(a.date) ?? 9999) - (days(b.date) ?? 9999)));
-  $("#plist").innerHTML = l.length ? l.map((p) => '<div class="pf" data-id="' + esc(p.id) + '"><input class="tt" data-f="name" value="' + esc(p.name) + '"><input type="date" data-f="date" value="' + esc(p.date || "") + '" aria-label="Дата начала" title="Дата начала"><input type="date" data-f="end_date" value="' + esc(p.end_date || "") + '" aria-label="Дата окончания" title="Дата окончания (если больше одного дня)"><select data-f="type" aria-label="Тип" class="tsel" style="border-left:6px solid ' + tcol(p) + '">' + opts(TYPES, p.type) + '</select><select data-f="stage">' + opts(STG, p.stage) + '</select><input data-f="next" value="' + esc(p.next || "") + '" placeholder="Следующий шаг"><button class="x" data-f="del" aria-label="Удалить">×</button></div>').join("") : '<div class="empty">Проектов пока нет.</div>';
+  $("#plist").innerHTML = l.length ? l.map((p) => '<div class="pf' + (live(p) ? "" : " past") + '" data-id="' + esc(p.id) + '"><input class="tt" data-f="name" value="' + esc(p.name) + '"><input type="date" data-f="date" value="' + esc(p.date || "") + '" aria-label="Дата начала" title="Дата начала"><input type="date" data-f="end_date" value="' + esc(p.end_date || "") + '" aria-label="Дата окончания" title="Дата окончания (если больше одного дня)"><select data-f="type" aria-label="Тип" class="tsel" style="border-left:6px solid ' + tcol(p) + '">' + opts(TYPES, p.type) + '</select><input data-f="next" value="' + esc(p.next || "") + '" placeholder="Следующий шаг"><button class="x" data-f="del" aria-label="Удалить">×</button></div>').join("") : '<div class="empty">Проектов пока нет.</div>';
 }
 function selects() {
   const a = $("#aP").value, f = $("#fP").value;
