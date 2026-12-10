@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101011">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Пульт">
+<title>Пульт</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="auth" class="auth" hidden>
+ <div class="authbox">
+  <div class="brand big-brand">Пульт</div>
+  <p class="muted">Проекты и задачи на телефоне и компьютере.</p>
+  <form id="authForm">
+   <input id="aEmail" type="email" placeholder="Почта" autocomplete="email" required>
+   <input id="aPass" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password" minlength="6" required>
+   <button class="btn" id="aGo">Войти</button>
+   <button type="button" class="btn ghost" id="aReg">Создать аккаунт</button>
+  </form>
+  <p class="muted" id="aMsg"></p>
+ </div>
+</div>
+
+<div id="app" hidden>
+<header class="stage band">
+ <div class="wrap">
+  <div class="top"><span class="brand">Пульт</span><span class="today" id="today"></span>
+   <span class="dk"><span class="sync" id="sync" title="Синхронизация"></span><button class="inst" id="installBtn" hidden>Установить</button><button class="inst" id="miniBtn">Мини</button><button class="inst" id="outBtn">Выйти</button></span></div>
+  <div class="count"><div class="big" id="cnum">—</div><div class="cap" id="ccap">Загружаю…<small></small></div></div>
+  <div class="strip" id="strip" aria-label="Следующие 14 дней"></div>
+ </div>
+</header>
+
+<section class="band" id="radarBand">
+ <div class="wrap">
+  <h2>Радар: где горит</h2>
+  <div class="radar" id="radar"></div>
+ </div>
+</section>
+
+<section class="band tight full-only">
+ <div class="wrap">
+  <h2>Новая задача</h2>
+  <form class="add" id="addForm">
+   <input class="t" id="aT" placeholder="Что сделать, например «Подтвердить кейтеринг»" autocomplete="off">
+   <select id="aP" aria-label="Проект"></select>
+   <input type="date" id="aD" aria-label="Дедлайн">
+   <select id="aPr" aria-label="Приоритет"><option>Высокий</option><option selected>Средний</option><option>Низкий</option></select>
+   <button class="btn">Добавить</button>
+  </form>
+ </div>
+</section>
+
+<section class="band tight full-only">
+ <div class="wrap">
+  <div class="tabs">
+   <button class="tab on" data-v="tasks">Задачи</button><button class="tab" data-v="projects">Проекты</button>
+   <div class="f" id="tf"><select id="fP" aria-label="Фильтр по проекту"></select><label><input type="checkbox" id="fDone"> готовые</label></div>
+  </div>
+  <div class="list" id="tasks"></div>
+  <div id="projects" hidden>
+   <div class="list" id="plist"></div>
+   <form class="pf padd" id="pAdd"><input id="pN" placeholder="Новый проект"><input type="date" id="pD" aria-label="Дата"><button class="btn">Добавить проект</button></form>
+  </div>
+  <p class="foot" id="foot"></p>
+ </div>
+</section>
+
+<form class="mini-add" id="miniAdd"><input id="mT" placeholder="Быстрая задача" autocomplete="off"><button class="btn">+</button></form>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script type="module" src="app.js"></script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
