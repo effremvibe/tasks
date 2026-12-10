@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=9";
 
 const ST = ["Не начато", "Запрошено", "В работе", "На согласовании", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
@@ -28,7 +28,7 @@ if (SUPABASE_URL.startsWith("PASTE")) {
 }
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
-let tasks = [], projects = [], view = "tasks", channel = null;
+let tasks = [], projects = [], view = "projects", channel = null;
 const PN = (id) => projects.find((p) => p.id === id);
 // проект «живой», пока не прошла его дата окончания (или начала); без даты — живой
 const live = (p) => { if (!p) return false; const e = days(p.end_date || p.date); return e === null || e >= 0; };

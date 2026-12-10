@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -93,11 +93,11 @@
 <section class="band tight full-only list-only">
  <div class="wrap">
   <div class="tabs">
-   <button class="tab on" data-v="tasks">Задачи</button><button class="tab" data-v="projects">Проекты</button>
-   <div class="f" id="tf"><select id="fP" aria-label="Фильтр по проекту"></select><label><input type="checkbox" id="fDone"> готовые</label></div>
+   <button class="tab on" data-v="projects">Проекты</button><button class="tab" data-v="tasks">Задачи</button>
+   <div class="f" id="tf" hidden><select id="fP" aria-label="Фильтр по проекту"></select><label><input type="checkbox" id="fDone"> готовые</label></div>
   </div>
-  <div class="list" id="tasks"></div>
-  <div id="projects" hidden>
+  <div class="list" id="tasks" hidden></div>
+  <div id="projects">
    <div class="list" id="plist"></div>
    <form class="pf padd" id="pAdd"><input id="pN" placeholder="Новый проект" required><label class="dlab">Тип<select id="pT"><option selected>Личный</option><option>Координация</option><option>Помощь</option></select></label><label class="dlab">Начало<input type="date" id="pD"></label><label class="dlab">Конец (если несколько дней)<input type="date" id="pE"></label><button class="btn">Добавить проект</button></form>
   </div>
@@ -109,7 +109,7 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=9"></script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
