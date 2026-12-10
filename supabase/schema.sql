@@ -8,7 +8,6 @@ create table if not exists public.projects (
   end_date date,
   stage text not null default 'Подготовка',
   next text default '',
-  notion text default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

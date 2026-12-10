@@ -131,7 +131,7 @@ function taskList() {
 }
 function projList() {
   const l = [...projects].sort((a, b) => (live(b) - live(a)) || ((days(a.date) ?? 9999) - (days(b.date) ?? 9999)));
-  $("#plist").innerHTML = l.length ? l.map((p) => '<div class="pf" data-id="' + esc(p.id) + '"><div><input class="tt" data-f="name" value="' + esc(p.name) + '">' + (/^https:\/\//.test(p.notion || "") ? '<a href="' + esc(p.notion) + '" target="_blank" rel="noopener">Notion</a>' : "") + '</div><input type="date" data-f="date" value="' + esc(p.date || "") + '" aria-label="Дата"><select data-f="stage">' + opts(STG, p.stage) + '</select><input data-f="next" value="' + esc(p.next || "") + '" placeholder="Следующий шаг"><button class="x" data-f="del" aria-label="Удалить">×</button></div>').join("") : '<div class="empty">Проектов пока нет.</div>';
+  $("#plist").innerHTML = l.length ? l.map((p) => '<div class="pf" data-id="' + esc(p.id) + '"><input class="tt" data-f="name" value="' + esc(p.name) + '"><input type="date" data-f="date" value="' + esc(p.date || "") + '" aria-label="Дата начала" title="Дата начала"><input type="date" data-f="end_date" value="' + esc(p.end_date || "") + '" aria-label="Дата окончания" title="Дата окончания (если больше одного дня)"><select data-f="stage">' + opts(STG, p.stage) + '</select><input data-f="next" value="' + esc(p.next || "") + '" placeholder="Следующий шаг"><button class="x" data-f="del" aria-label="Удалить">×</button></div>').join("") : '<div class="empty">Проектов пока нет.</div>';
 }
 function selects() {
   const a = $("#aP").value, f = $("#fP").value;
@@ -145,7 +145,7 @@ function render() {
 }
 
 /* ---------- события ---------- */
-const nullify = (f, v) => (["due", "date"].includes(f) && !v ? null : v);
+const nullify = (f, v) => (["due", "date", "end_date"].includes(f) && !v ? null : v);
 $("#tasks").addEventListener("input", (e) => (e.target.dataset.dirty = 1));
 $("#tasks").addEventListener("change", (e) => { const r = e.target.closest(".row"); if (!r) return; const f = e.target.dataset.f; delete e.target.dataset.dirty;
   if (f === "done") upd("tasks", r.dataset.id, { status: e.target.checked ? "Готово" : "В работе" });
@@ -162,7 +162,7 @@ $("#plist").addEventListener("click", (e) => { const r = e.target.closest(".pf")
 $("#addForm").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#aT").value.trim(); if (!title) return;
   ins("tasks", { title, project_id: $("#aP").value || null, priority: $("#aPr").value, due: $("#aD").value || null }); $("#aT").value = ""; $("#aD").value = ""; $("#aT").focus(); });
 $("#miniAdd").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#mT").value.trim(); if (!title) return; ins("tasks", { title }); $("#mT").value = ""; });
-$("#pAdd").addEventListener("submit", (e) => { e.preventDefault(); const name = $("#pN").value.trim(); if (!name) return; ins("projects", { name, date: $("#pD").value || null }); $("#pN").value = ""; $("#pD").value = ""; });
+$("#pAdd").addEventListener("submit", (e) => { e.preventDefault(); const name = $("#pN").value.trim(); if (!name) return; ins("projects", { name, date: $("#pD").value || null, end_date: $("#pE").value || null }); $("#pN").value = ""; $("#pD").value = ""; $("#pE").value = ""; });
 $("#fP").addEventListener("change", taskList); $("#fDone").addEventListener("change", taskList);
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { view = b.dataset.v; document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b)); $("#tasks").hidden = view !== "tasks"; $("#projects").hidden = view !== "projects"; $("#tf").style.visibility = view === "tasks" ? "visible" : "hidden"; }));
 
