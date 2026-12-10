@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=12";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=13";
 
 const ST = ["Не начато", "Запрошено", "В работе", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
@@ -232,7 +232,7 @@ function openEditor(id, preset) {
   $("#edPr").value = t ? t.priority : "Средний"; $("#edSt").value = t ? colOf(t) : "Не начато"; $("#edNote").value = t ? t.note || "" : "";
   $("#edProj").innerHTML = '<option value="">Без проекта</option>' + projects.filter((p) => live(p) || (t && p.id === t.project_id)).map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>").join("");
   $("#edProj").value = t ? t.project_id || "" : preset || "";
-  $("#edDel").hidden = !t; $("#edH").textContent = t ? "Задача" : "Новая задача";
+  syncAllQd(); $("#edDel").hidden = !t; $("#edH").textContent = t ? "Задача" : "Новая задача";
   $("#editor").hidden = false; if (!t) setTimeout(() => $("#edTitle").focus(), 50);
 }
 const closeEditor = () => { $("#editor").hidden = true; edId = null; };
@@ -318,7 +318,7 @@ $("#pvBulkGo").addEventListener("click", async () => { if (!curP) return; const 
 $("#pvDel").addEventListener("click", (e) => { const b = e.currentTarget; if (!curP) return;
   if (b.dataset.c) { const id = curP; closeProject(); del("projects", id); } else { b.dataset.c = 1; b.textContent = "Точно удалить? Задачи останутся без проекта"; setTimeout(() => { delete b.dataset.c; b.textContent = "Удалить проект"; }, 3500); } });
 $("#addForm").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#aT").value.trim(); if (!title) return;
-  ins("tasks", { title, project_id: $("#aP").value || null, priority: $("#aPr").value, due: $("#aD").value || null }); $("#aT").value = ""; $("#aD").value = ""; $("#aT").focus(); });
+  ins("tasks", { title, project_id: $("#aP").value || null, priority: $("#aPr").value, due: $("#aD").value || null }); $("#aT").value = ""; $("#aD").value = ""; syncAllQd(); $("#aT").focus(); });
 $("#miniAdd").addEventListener("submit", (e) => { e.preventDefault(); const title = $("#mT").value.trim(); if (!title) return; ins("tasks", { title }); $("#mT").value = ""; });
 $("#pAdd").addEventListener("submit", (e) => { e.preventDefault(); const name = $("#pN").value.trim(); if (!name) return; ins("projects", { name, type: $("#pT").value, date: $("#pD").value || null, end_date: $("#pE").value || null }).then((p) => p && openProject(p.id)); $("#pN").value = ""; $("#pD").value = ""; $("#pE").value = ""; });
 $("#fP").addEventListener("change", taskList);
@@ -348,3 +348,13 @@ setToday();
 const { data: { session } } = await sb.auth.getSession();
 session ? start() : showAuth();
 setInterval(() => { if (started) { const d = T0.getDate(); setToday(); if (T0.getDate() !== d) render(); } }, 60000);
+
+/* быстрый выбор дедлайна: Сегодня / Завтра / дата */
+function syncQd(box) { const v = box.querySelector('input[type="date"]').value; const t = iso(T0), d1 = new Date(T0); d1.setDate(d1.getDate() + 1); const tm = iso(d1);
+  box.querySelectorAll("[data-d]").forEach((b) => b.classList.toggle("on", (b.dataset.d === "0" && v === t) || (b.dataset.d === "1" && v === tm)));
+  box.classList.toggle("has", !!v); }
+document.addEventListener("click", (e) => { const b = e.target.closest(".qd [data-d]"); if (!b) return; const box = b.closest(".qd"), inp = box.querySelector('input[type="date"]');
+  if (b.dataset.d === "x") inp.value = ""; else { const d = new Date(T0); d.setDate(d.getDate() + Number(b.dataset.d)); inp.value = iso(d); }
+  syncQd(box); });
+document.addEventListener("input", (e) => { const box = e.target.closest(".qd"); if (box) syncQd(box); });
+const syncAllQd = () => document.querySelectorAll(".qd").forEach(syncQd);

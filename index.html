@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -57,7 +57,7 @@
   <div class="pvmeta" id="pvMeta"></div>
   <form class="pvadd" id="pvAdd">
    <input id="pvT" placeholder="Новая задача — Enter, чтобы добавить" autocomplete="off">
-   <input type="date" id="pvD" aria-label="Дедлайн">
+   <div class="qd" data-for="pvD"><button type="button" data-d="0">Сегодня</button><button type="button" data-d="1">Завтра</button><input type="date" id="pvD" aria-label="Дедлайн"><button type="button" class="qx" data-d="x" aria-label="Без дедлайна">×</button></div>
    <select id="pvPr" aria-label="Приоритет"><option>Высокий</option><option selected>Средний</option><option>Низкий</option></select>
    <button class="btn">+</button>
   </form>
@@ -83,7 +83,7 @@
   <form class="add" id="addForm">
    <input class="t" id="aT" placeholder="Что сделать, например «Подтвердить кейтеринг»" autocomplete="off">
    <select id="aP" aria-label="Проект"></select>
-   <input type="date" id="aD" aria-label="Дедлайн">
+   <div class="qd" data-for="aD"><button type="button" data-d="0">Сегодня</button><button type="button" data-d="1">Завтра</button><input type="date" id="aD" aria-label="Дедлайн"><button type="button" class="qx" data-d="x" aria-label="Без дедлайна">×</button></div>
    <select id="aPr" aria-label="Приоритет"><option>Высокий</option><option selected>Средний</option><option>Низкий</option></select>
    <button class="btn">Добавить</button>
   </form>
@@ -115,7 +115,7 @@
   <div class="edgrid">
    <label class="dlab">Статус<select id="edSt"><option>Не начато</option><option>Запрошено</option><option>В работе</option><option>Готово</option></select></label>
    <label class="dlab">Приоритет<select id="edPr"><option>Высокий</option><option>Средний</option><option>Низкий</option></select></label>
-   <label class="dlab">Дедлайн<input type="date" id="edDue"></label>
+   <div class="dlab edfull">Дедлайн<div class="qd" data-for="edDue"><button type="button" data-d="0">Сегодня</button><button type="button" data-d="1">Завтра</button><input type="date" id="edDue" aria-label="Дедлайн"><button type="button" class="qx" data-d="x" aria-label="Без дедлайна">×</button></div></div>
    <label class="dlab">Проект<select id="edProj"></select></label>
   </div>
   <textarea id="edNote" rows="3" placeholder="Заметка"></textarea>
@@ -123,7 +123,7 @@
  </form>
 </div>
 <div class="toast" id="toast" hidden></div>
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>

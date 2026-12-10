@@ -194,3 +194,18 @@ body.mini #pview{display:none}
 body.mini .sig{grid-template-columns:10px minmax(0,1fr)}
 
 body.mini .stage{padding-top:max(14px,env(safe-area-inset-top))}
+
+/* быстрый дедлайн */
+.qd{display:flex;gap:6px;align-items:center;min-width:0}
+.qd button{flex:none;height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px;font-size:14px;font-weight:600;color:var(--soft)}
+.qd button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.qd input[type=date]{flex:1;min-width:0}
+.qd .qx{padding:0;width:36px;font-size:18px;display:none}
+.qd.has .qx{display:block}
+.edfull{grid-column:1/-1}
+.edfull .qd{margin-top:2px}
+.add{grid-template-columns:minmax(0,1fr) 190px 360px 130px auto}
+@media(max-width:1000px){.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add .t,.add .qd,.add .btn{grid-column:1/-1}}
+.pvadd{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 120px 56px}
+@media(max-width:820px){.add .qd{grid-column:1/-1}}
+@media(max-width:600px){.pvadd{grid-template-columns:minmax(0,1fr) 56px}.pvadd #pvT{grid-column:1/-1}.pvadd .qd{grid-column:1/-1}.pvadd select{grid-column:1/2}}
