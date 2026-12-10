@@ -119,7 +119,9 @@ function header() {
 }
 function radar() { const s = signals(); const lim = document.body.classList.contains("mini") ? 6 : 99;
   $("#radar").innerHTML = s.length ? s.slice(0, lim).map((x) => '<div class="sig s' + x[0] + '"><i></i><div><b>' + esc(x[2]) + "</b>" + (x[3] ? "<span>" + esc(x[3]) + "</span>" : "") + "</div></div>").join("") : '<div class="muted">Ничего не горит. Проверь, что у задач стоят дедлайны — без них радар слепой.</div>';
-  try { navigator.setAppBadge && (s.filter((x) => x[0] === 3).length ? navigator.setAppBadge(s.filter((x) => x[0] === 3).length) : navigator.clearAppBadge()); } catch (e) {} }
+  const red = s.filter((x) => x[0] === 3).length;
+  try { navigator.setAppBadge && (red ? navigator.setAppBadge(red) : navigator.clearAppBadge()); } catch (e) {}
+  if (window.pultNative) { const n = $("#ccap").firstChild; window.pultNative.setStatus({ red, items: s.map((x) => ({ s: x[0], t: x[2] + (x[3] ? " — " + x[3] : "") })), next: $("#cnum").textContent + " " + (n ? n.textContent : "") }); } }
 const opts = (arr, sel) => arr.map((o) => "<option" + (o === sel ? " selected" : "") + ">" + esc(o) + "</option>").join("");
 function taskList() {
   const fp = $("#fP").value, fd = $("#fDone").checked, pr = (t) => PR.indexOf(t.priority);
@@ -170,7 +172,13 @@ document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () 
 const setMini = (on) => { document.body.classList.toggle("mini", on); $("#miniBtn").textContent = on ? "Полный" : "Мини"; try { localStorage.setItem("pult-mini", on ? "1" : ""); } catch (e) {} if (started) radar(); };
 let mini = new URLSearchParams(location.search).has("mini"); try { mini = mini || !!localStorage.getItem("pult-mini"); } catch (e) {}
 setMini(mini);
-$("#miniBtn").addEventListener("click", () => { const on = !document.body.classList.contains("mini"); setMini(on); if (on) try { window.resizeTo(360, 520); } catch (e) {} });
+$("#miniBtn").addEventListener("click", () => { const on = !document.body.classList.contains("mini"); setMini(on); if (window.pultNative) window.pultNative.setMini(on); else if (on) try { window.resizeTo(360, 520); } catch (e) {} });
+if (window.pultNative) {
+  document.body.classList.add("native"); $("#installBtn").remove();
+  window.pultNative.onMini((on) => setMini(on));
+  window.pultNative.onTick(() => { if (started) { setToday(); load(); } });
+  if (document.body.classList.contains("mini")) window.pultNative.setMini(true);
+}
 
 /* установка */
 let deferred = null;

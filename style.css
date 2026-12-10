@@ -99,3 +99,8 @@ body.mini .mini-add input{flex:1;background:#1d1d1f;border-color:#333;color:var(
 body.mini .mini-add .btn{background:var(--onstage);color:var(--stage)}
 
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:9;max-width:90vw}
+
+/* нативное приложение для Mac: место под кнопки окна и перетаскивание за шапку */
+body.native .stage{padding-top:46px}
+body.native .top,body.native.mini #radarBand h2{app-region:drag;-webkit-app-region:drag}
+body.native .top button,body.native .top input{app-region:no-drag;-webkit-app-region:no-drag}
