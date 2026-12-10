@@ -1,9 +1,11 @@
 // Пульт → Telegram. Режимы: setup (найти чат после /start), digest (утренняя сводка), alerts (всё, что горит).
 // Вызывается только по расписанию из базы: проверяем секрет из notify_config.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import ICAL from "npm:ical.js@2.2.1";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+const ICS_URL = Deno.env.get("GCAL_ICS_URL") || "";
 const APP = "https://effremvibe.github.io/tasks/";
 const MON = ["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"];
 const WD = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
@@ -16,6 +18,36 @@ function todayAlmaty() { return new Intl.DateTimeFormat("en-CA", { timeZone: "As
 const T = () => { const [y, m, d] = todayAlmaty().split("-").map(Number); return Date.UTC(y, m - 1, d); };
 const days = (s: string | null) => { if (!s) return null; const [y, m, d] = s.slice(0, 10).split("-").map(Number); return Math.round((Date.UTC(y, m - 1, d) - T()) / 864e5); };
 const fmt = (s: string) => { const [, m, d] = s.split("-").map(Number); return d + " " + MON[m - 1]; };
+
+/* ---------- календарь (секретная iCal-ссылка Google Calendar) ---------- */
+type Ev = { title: string; start: number; end: number; allDay: boolean; location: string };
+const dayStart = (iso: string) => Date.parse(iso + "T00:00:00+05:00");
+const hhmm = (ms: number) => new Date(ms + 5 * 3600e3).toISOString().slice(11, 16);
+const addDays = (iso: string, n: number) => new Date(dayStart(iso) + n * 864e5 + 5 * 3600e3).toISOString().slice(0, 10);
+async function calendarEvents(fromISO: string, toISO: string): Promise<Ev[] | null> {
+  if (!ICS_URL) return null;
+  try {
+    const r = await fetch(ICS_URL); if (!r.ok) return null;
+    const comp = new ICAL.Component(ICAL.parse(await r.text()));
+    const from = dayStart(fromISO), to = dayStart(toISO), out: Ev[] = [];
+    const ms = (t: any) => (t.isDate ? dayStart(t.toString()) : t.toJSDate().getTime());
+    for (const ve of comp.getAllSubcomponents("vevent")) {
+      if (ve.getFirstPropertyValue("status") === "CANCELLED") continue;
+      const ev = new ICAL.Event(ve);
+      const push = (st: any, en: any) => { const s = ms(st), e = en ? ms(en) : s + 3600e3; if (e > from && s < to) out.push({ title: ev.summary || "Без названия", start: s, end: e, allDay: !!st.isDate, location: ev.location || "" }); };
+      if (ev.isRecurring()) { const it = ev.iterator(); let n, g = 0; while ((n = it.next()) && g++ < 3000) { const d = ev.getOccurrenceDetails(n); if (ms(d.startDate) >= to) break; push(d.startDate, d.endDate); } }
+      else push(ev.startDate, ev.endDate);
+    }
+    return out.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start);
+  } catch (_e) { return null; }
+}
+function dayLines(evs: Ev[], iso: string) {
+  const s = dayStart(iso), e = s + 864e5;
+  return evs.filter((x) => x.end > s && x.start < e).map((x) => {
+    let when = x.allDay ? "весь день" : x.start < s ? (x.end < e ? "до " + hhmm(x.end) : "весь день") : hhmm(x.start) + (x.end > x.start && x.end <= e ? "–" + hhmm(x.end) : "");
+    return "• <b>" + when + "</b> " + esc(x.title) + (x.location ? " · " + esc(x.location) : "");
+  });
+}
 
 async function tg(method: string, body: Record<string, unknown>) {
   const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -77,6 +109,9 @@ Deno.serve(async (req) => {
   if (mode === "digest") {
     const wd = WD[new Date(T()).getUTCDay()];
     const lines: string[] = [`<b>Доброе утро. ${wd[0].toUpperCase() + wd.slice(1)}, ${fmt(today)}</b>`];
+    const evs = await calendarEvents(today, addDays(today, 2));
+    if (evs) { const t0 = dayLines(evs, today), t1 = dayLines(evs, addDays(today, 1));
+      lines.push("", "📅 <b>Сегодня</b>", ...(t0.length ? t0 : ["• встреч нет"]), "", "📅 <b>Завтра</b>", ...(t1.length ? t1 : ["• встреч нет"]), ""); }
     const n = a.up[0];
     if (n) { const d = days(n.date)!; const same = a.up.filter((p) => p.date === n.date); lines.push(`${d === 0 ? "Сегодня" : "Через " + dn(d)}: ${same.map((p) => esc(p.name)).join(" + ")}`); }
     const reds = a.sig.filter((x) => x.s === 3), ambers = a.sig.filter((x) => x.s === 2);
@@ -86,7 +121,7 @@ Deno.serve(async (req) => {
     const cnt = (st: string) => a.open.filter((t) => t.status === st).length;
     lines.push("", `Не начато ${cnt("Не начато")} · Запрошено ${cnt("Запрошено")} · В работе ${cnt("В работе")}`, `<a href="${APP}">Открыть Пульт</a>`);
     await send(cfg.chat_id, lines.join("\n"));
-    return Response.json({ ok: true, reds: reds.length });
+    return Response.json({ ok: true, reds: reds.length, calendar: evs ? evs.length : "нет ссылки или ошибка" });
   }
 
   // alerts: каждый запуск напоминает обо всём, что горит прямо сейчас (повторяет, пока не решено)
