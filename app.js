@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=11";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=12";
 
 const ST = ["Не начато", "Запрошено", "В работе", "Готово"];
 const PR = ["Высокий", "Средний", "Низкий"];
@@ -325,10 +325,13 @@ $("#fP").addEventListener("change", taskList);
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { view = b.dataset.v; document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b)); $("#tasks").hidden = view !== "tasks"; $("#projects").hidden = view !== "projects"; $("#tf").hidden = view !== "tasks"; }));
 
 /* мини-режим (компактное окно-виджет) */
-const setMini = (on) => { document.body.classList.toggle("mini", on); $("#miniBtn").textContent = on ? "Полный" : "Мини"; try { localStorage.setItem("pult-mini", on ? "1" : ""); } catch (e) {} if (started) radar(); };
+const setMini = (on) => { document.body.classList.toggle("mini", on); if ($("#miniBtn")) $("#miniBtn").textContent = on ? "Полный" : "Мини"; try { localStorage.setItem("pult-mini", on ? "1" : ""); } catch (e) {} if (started) radar(); };
 let mini = new URLSearchParams(location.search).has("mini"); try { mini = mini || !!localStorage.getItem("pult-mini"); } catch (e) {}
+// на телефоне мини-режим не нужен: экран и так маленький — всегда полный вид
+const phone = matchMedia("(pointer: coarse) and (max-width: 900px)").matches;
+if (phone) { mini = false; $("#miniBtn").remove(); }
 setMini(mini);
-$("#miniBtn").addEventListener("click", () => { const on = !document.body.classList.contains("mini"); setMini(on); if (window.pultNative) window.pultNative.setMini(on); else if (on) try { window.resizeTo(360, 520); } catch (e) {} });
+$("#miniBtn") && $("#miniBtn").addEventListener("click", () => { const on = !document.body.classList.contains("mini"); setMini(on); if (window.pultNative) window.pultNative.setMini(on); else if (on) try { window.resizeTo(360, 520); } catch (e) {} });
 if (window.pultNative) {
   document.body.classList.add("native"); $("#installBtn").remove();
   window.pultNative.onMini((on) => setMini(on));

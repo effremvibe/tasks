@@ -192,3 +192,5 @@ body.mini #pview{display:none}
 .dismenu button{border:0;background:transparent;text-align:left;padding:11px 14px;font-size:14px}
 .dismenu button:hover{background:var(--panel)}
 body.mini .sig{grid-template-columns:10px minmax(0,1fr)}
+
+body.mini .stage{padding-top:max(14px,env(safe-area-inset-top))}
