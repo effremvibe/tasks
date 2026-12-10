@@ -10,6 +10,6 @@ revoke all on public.notify_config, public.notify_sent from anon, authenticated;
 grant select, update on public.notify_config to service_role;
 grant select, insert, update, delete on public.notify_sent to service_role;
 grant select on public.projects, public.tasks to service_role;
--- сводка 10:00 по Алматы, тревоги каждые 2 часа 12:07–20:07
+-- сводка 10:00 по Алматы, напоминания каждый час 11:07–21:07 (повторяют всё, что горит)
 -- select cron.schedule('pult-digest', '0 5 * * *', $$select public.notify_call('digest')$$);
--- select cron.schedule('pult-alerts', '7 7-15/2 * * *', $$select public.notify_call('alerts')$$);
+-- select cron.schedule('pult-alerts', '7 6-16 * * *', $$select public.notify_call('alerts')$$);
