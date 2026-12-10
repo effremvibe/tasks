@@ -99,7 +99,9 @@ Deno.serve(async (req) => {
   }
   if (!cfg.chat_id) return Response.json({ ok: false, error: "чат не подключён" });
 
-  const [{ data: projects }, { data: tasks }, { data: dz }] = await Promise.all([sb.from("projects").select("id,name,date,end_date,type"), sb.from("tasks").select("id,title,project_id,status,priority,due"), sb.from("dismissed").select("key,until")]);
+  if (!cfg.owner) return Response.json({ ok: false, error: "не задан владелец" });
+  // только данные владельца бота: у других аккаунтов свои задачи, им в этот чат нельзя
+  const [{ data: projects }, { data: tasks }, { data: dz }] = await Promise.all([sb.from("projects").select("id,name,date,end_date,type").eq("user_id", cfg.owner), sb.from("tasks").select("id,title,project_id,status,priority,due").eq("user_id", cfg.owner), sb.from("dismissed").select("key,until").eq("user_id", cfg.owner)]);
   const a = analyse((projects || []) as P[], (tasks || []) as Tk[]);
   const today = todayAlmaty();
   // то, что скрыто в радаре приложения, бот тоже не присылает
