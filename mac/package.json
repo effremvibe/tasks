@@ -1,0 +1,17 @@
+{
+  "name": "pult",
+  "version": "1.0.0",
+  "description": "Пульт — проекты и задачи",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^44.11.5"
+  },
+  "productName": "Пульт"
+}
